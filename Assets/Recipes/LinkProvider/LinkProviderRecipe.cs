@@ -191,9 +191,6 @@ namespace Hive.Axyl.Samples.Recipes
             LinkProviderBusinessOutcome mapped;
             switch (acquired.ServerOutcome)
             {
-                case ProviderLoginBusinessOutcome.ServiceTerminated:
-                    mapped = LinkProviderBusinessOutcome.ServiceTerminated;
-                    break;
                 case ProviderLoginBusinessOutcome.AppNotFound:
                     mapped = LinkProviderBusinessOutcome.AppNotFound;
                     break;
@@ -260,8 +257,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return LinkProviderBusinessOutcome.ProviderConfigNotFound;
                 case AuthLinkProviderResult.ProviderClientInfoNotExists _:
                     return LinkProviderBusinessOutcome.ProviderClientInfoNotExists;
-                case AuthLinkProviderResult.TerminateService _:
-                    return LinkProviderBusinessOutcome.ServiceTerminated;
                 case AuthLinkProviderResult.AppNotFound _:
                     return LinkProviderBusinessOutcome.AppNotFound;
 

@@ -158,7 +158,7 @@ namespace Hive.Axyl.Samples.Recipes
             var confirm = await payments.RequestPurchaseAsync(
                 new PurchasePostRequest
                 {
-                    ProviderId = PurchasePostRequestProviderId.Apple,
+                    ProviderId = ProviderId.Apple,
                     AxylReceipt = pending.AxylReceipt,
                     StoreTransactionId = string.IsNullOrEmpty(pending.StoreTransactionId)
                         ? pending.FinishToken

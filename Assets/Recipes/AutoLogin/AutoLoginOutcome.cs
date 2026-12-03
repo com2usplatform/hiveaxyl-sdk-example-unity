@@ -62,9 +62,6 @@ namespace Hive.Axyl.Samples.Recipes
         /// <summary>The gateway rejected the call's routing context.</summary>
         InvalidGatewayContext,
 
-        /// <summary>The service has been terminated for this app.</summary>
-        ServiceTerminated,
-
         /// <summary>The client id is not one this app may use.</summary>
         InvalidClient,
 
@@ -73,11 +70,6 @@ namespace Hive.Axyl.Samples.Recipes
 
         /// <summary>The app id is unknown to the server.</summary>
         AppNotFound,
-
-        /// <summary>
-        /// Token issuance is temporarily unavailable.
-        /// </summary>
-        TemporarilyUnavailable,
 
         /// <summary>The stored tokens name a player the server does not have.</summary>
         PlayerNotFound,

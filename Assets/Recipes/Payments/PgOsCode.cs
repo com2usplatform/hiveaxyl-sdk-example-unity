@@ -11,8 +11,8 @@ namespace Hive.Axyl.Samples.Recipes
     /// <para>
     /// The order request's <c>os</c> field is required and typed <see cref="OrderRequestOs"/> —
     /// Windows, Macos, Android, Ios or Webgl. A platform outside that set is marked with
-    /// <c>null</c>, never <see cref="OrderRequestOs.Unspecified"/>, which would serialize as a
-    /// value the server refuses.
+    /// <c>null</c>, never <see cref="OrderRequestOs.Unspecified"/>, which has no wire value: the
+    /// SDK fails such a request with <c>InvalidArgument</c> before it is sent.
     /// </para>
     /// <para>
     /// <see cref="PurchaseMarkets"/> uses this mapping to offer PG only where an order can name

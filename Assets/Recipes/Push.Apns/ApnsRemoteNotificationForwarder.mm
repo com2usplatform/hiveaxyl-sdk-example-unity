@@ -110,11 +110,8 @@ static void AxylApnsDidFail(id self, SEL _cmd, AXYL_APP_CLASS *app, NSError *err
 // The badge count clamped to Int32 range. Mirrors ApnsNotificationMapper.int32Badge:
 // a hand-crafted payload with an out-of-range badge pins to Int32.max rather than
 // wrapping to a negative count. `content.badge.intValue` (a 32-bit C int) would wrap,
-// so read the full NSInteger and clamp.
+// so read the full NSInteger and clamp. Callers write no badge at all when it is nil.
 static int AxylApnsClampBadge(NSNumber *badge) {
-    if (badge == nil) {
-        return 0;
-    }
     NSInteger raw = badge.integerValue;
     if (raw > INT32_MAX) {
         return INT32_MAX;
@@ -158,17 +155,42 @@ static NSString *AxylApnsUserInfoJson(NSDictionary *userInfo) {
     return json ?: @"{}";
 }
 
+// The payload's sound name: aps.sound as a string, or the `name` of a critical-alert
+// sound dictionary. Mirrors ApnsNotificationMapper.soundName(in:); nil when the
+// payload sets no sound.
+static NSString *AxylApnsSoundName(NSDictionary *userInfo) {
+    id aps = userInfo[@"aps"];
+    if (![aps isKindOfClass:[NSDictionary class]]) {
+        return nil;
+    }
+    id sound = ((NSDictionary *)aps)[@"sound"];
+    if ([sound isKindOfClass:[NSString class]]) {
+        return sound;
+    }
+    if ([sound isKindOfClass:[NSDictionary class]]) {
+        id name = ((NSDictionary *)sound)[@"name"];
+        return [name isKindOfClass:[NSString class]] ? name : nil;
+    }
+    return nil;
+}
+
 // Serialises a delivered UNNotificationContent into the ApnsNotification JSON
 // shape the managed side deserialises. Mirrors ApnsNotificationMapper.map(content:)
-// field for field: `sound` is intentionally empty (UNNotificationContent exposes
-// no public sound-name accessor; the raw aps.sound survives in userInfoJson).
+// field for field. `badge`, `sound` and `targetContentIdentifier` are nullable in
+// the DTO: a key the notification does not set is left out, so it reads as null
+// rather than as 0 or an empty string.
 static NSString *AxylApnsNotificationJson(UNNotificationContent *content) {
     NSMutableDictionary *dict = [NSMutableDictionary dictionary];
     dict[@"title"] = content.title ?: @"";
     dict[@"subtitle"] = content.subtitle ?: @"";
     dict[@"body"] = content.body ?: @"";
-    dict[@"badge"] = @(AxylApnsClampBadge(content.badge));
-    dict[@"sound"] = @"";
+    if (content.badge != nil) {
+        dict[@"badge"] = @(AxylApnsClampBadge(content.badge));
+    }
+    NSString *sound = AxylApnsSoundName(content.userInfo);
+    if (sound != nil) {
+        dict[@"sound"] = sound;
+    }
     dict[@"categoryIdentifier"] = content.categoryIdentifier ?: @"";
     dict[@"threadIdentifier"] = content.threadIdentifier ?: @"";
 #if TARGET_OS_OSX
@@ -176,7 +198,9 @@ static NSString *AxylApnsNotificationJson(UNNotificationContent *content) {
 #else
     dict[@"launchImageName"] = content.launchImageName ?: @"";
 #endif
-    dict[@"targetContentIdentifier"] = content.targetContentIdentifier ?: @"";
+    if (content.targetContentIdentifier != nil) {
+        dict[@"targetContentIdentifier"] = content.targetContentIdentifier;
+    }
     dict[@"interruptionLevel"] = @(AxylApnsInterruptionLevel(content.interruptionLevel));
     dict[@"relevanceScore"] = @(content.relevanceScore);
     dict[@"userInfoJson"] = AxylApnsUserInfoJson(content.userInfo);

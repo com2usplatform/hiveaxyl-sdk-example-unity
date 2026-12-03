@@ -97,7 +97,7 @@ namespace Hive.Axyl.Samples.Recipes
             new PurchaseRequest
             {
                 AxylReceipt = AxylReceipt,
-                ProviderId = PurchaseProviders.ToPurchase(Market),
+                ProviderId = PurchaseProviders.ToProviderId(Market),
                 ProductId = Order.ProductId,
                 Country = Order.Country,
                 Currency = Order.Currency,

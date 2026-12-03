@@ -92,8 +92,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return ProviderLoginBusinessOutcome.ProviderClientInfoNotExists;
                 case AuthExchangeProviderTokenResult.ProviderRequestFailed _:
                     return ProviderLoginBusinessOutcome.ProviderRequestFailed;
-                case AuthExchangeProviderTokenResult.TerminateService _:
-                    return ProviderLoginBusinessOutcome.ServiceTerminated;
                 case AuthExchangeProviderTokenResult.AppNotFound _:
                     return ProviderLoginBusinessOutcome.AppNotFound;
                 default:

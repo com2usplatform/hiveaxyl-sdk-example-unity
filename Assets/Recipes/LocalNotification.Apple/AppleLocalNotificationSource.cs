@@ -57,7 +57,8 @@ namespace Hive.Axyl.Samples.Recipes
         {
             try
             {
-                return FromAddon(await m_plugin.RequestPermissionAsync(s_options, cancellationToken));
+                return FromAddon(await m_plugin.RequestPermissionAsync(
+                    new RequestPermissionRequest { Options = s_options }, cancellationToken));
             }
             catch (Exception e)
             {
@@ -84,7 +85,14 @@ namespace Hive.Axyl.Samples.Recipes
             try
             {
                 var scheduled = await m_plugin.ScheduleTimeIntervalAsync(
-                    IdOf(id), content, delay, repeats: false, cancellationToken);
+                    new ScheduleTimeIntervalRequest
+                    {
+                        NotificationId = IdOf(id),
+                        Content = content,
+                        Interval = delay,
+                        Repeats = false,
+                    },
+                    cancellationToken);
                 if (scheduled is LocalNotificationAppleServiceScheduleTimeIntervalResult.Success)
                 {
                     return LocalNotificationScheduleResult.Scheduled(id);
@@ -122,7 +130,8 @@ namespace Hive.Axyl.Samples.Recipes
         {
             try
             {
-                return Problem(await m_plugin.CancelPendingAsync(IdOf(id), cancellationToken));
+                return Problem(await m_plugin.CancelPendingAsync(
+                    new CancelPendingRequest { NotificationId = IdOf(id) }, cancellationToken));
             }
             catch (Exception e)
             {
@@ -137,7 +146,7 @@ namespace Hive.Axyl.Samples.Recipes
             // scheduled — the game's own notifications are not this Recipe's to withdraw.
             try
             {
-                var listed = await m_plugin.ListPendingAsync(cancellationToken);
+                var listed = await m_plugin.ListPendingAsync(new ListPendingRequest(), cancellationToken);
                 if (!(listed is LocalNotificationAppleServiceListPendingResult.Success pending))
                 {
                     return Problem(listed);
@@ -151,7 +160,8 @@ namespace Hive.Axyl.Samples.Recipes
                     }
 
                     var error = Problem(await m_plugin.CancelPendingAsync(
-                        request.NotificationId, cancellationToken));
+                        new CancelPendingRequest { NotificationId = request.NotificationId },
+                        cancellationToken));
                     if (error != null)
                     {
                         return error;

@@ -66,7 +66,8 @@ namespace Hive.Axyl.Samples.Recipes
             }
 
             // Fire-and-forget: raises NotificationPresented on the foreground path.
-            _ = plugin.NotifyWillPresentNotificationAsync(ParsePayload(payloadJson));
+            _ = plugin.NotifyWillPresentNotificationAsync(
+                new NotifyWillPresentNotificationRequest { Notification = ParsePayload(payloadJson) });
         }
 
         [AOT.MonoPInvokeCallback(typeof(ResponseCallback))]
@@ -80,8 +81,11 @@ namespace Hive.Axyl.Samples.Recipes
 
             // Raises NotificationOpened on the tap path; the actionIdentifier
             // rides along (default tap or a custom action).
-            _ = plugin.NotifyDidReceiveResponseAsync(
-                ParsePayload(payloadJson), actionIdentifier ?? string.Empty);
+            _ = plugin.NotifyDidReceiveResponseAsync(new NotifyDidReceiveResponseRequest
+            {
+                Notification = ParsePayload(payloadJson),
+                ActionIdentifier = actionIdentifier ?? string.Empty,
+            });
         }
 
         // Deserialises the native JSON (NotificationPayload shape, built by

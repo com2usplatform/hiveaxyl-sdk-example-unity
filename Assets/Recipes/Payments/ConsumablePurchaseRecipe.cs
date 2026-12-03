@@ -66,7 +66,7 @@ namespace Hive.Axyl.Samples.Recipes
                 var pre = await payments.CreatePrePurchaseAsync(
                     new PrePurchase
                     {
-                        ProviderId = PurchaseProviders.ToPrePurchase(m_source.Market),
+                        ProviderId = PurchaseProviders.ToProviderId(m_source.Market),
                         ProductId = order.ProductId,
                         Price = order.Price,
                         Currency = order.Currency,
@@ -268,7 +268,7 @@ namespace Hive.Axyl.Samples.Recipes
             var restore = await payments.RestorePurchasesAsync(
                 new PurchaseRestoreRequest
                 {
-                    ProviderId = PurchaseProviders.ToRestore(pending.Market),
+                    ProviderId = PurchaseProviders.ToProviderId(pending.Market),
                     Country = order.Country,
                     Language = order.Language,
                     ServerId = order.ServerId,

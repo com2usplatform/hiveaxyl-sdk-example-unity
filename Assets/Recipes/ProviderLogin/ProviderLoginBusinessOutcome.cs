@@ -34,9 +34,6 @@ namespace Hive.Axyl.Samples.Recipes
         /// <summary>The provider's client credentials are not registered on the server.</summary>
         ProviderClientInfoNotExists,
 
-        /// <summary>The service has been terminated for this app.</summary>
-        ServiceTerminated,
-
         /// <summary>The client id is not one this app may use.</summary>
         InvalidClient,
 
@@ -45,11 +42,6 @@ namespace Hive.Axyl.Samples.Recipes
 
         /// <summary>The app id is unknown to the server.</summary>
         AppNotFound,
-
-        /// <summary>
-        /// Token issuance is temporarily unavailable.
-        /// </summary>
-        TemporarilyUnavailable,
 
         /// <summary>The token endpoint does not support the requested grant type.</summary>
         UnsupportedGrantType,

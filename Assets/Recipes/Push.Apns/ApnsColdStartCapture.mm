@@ -12,8 +12,12 @@
 // already been captured, drains it, then installs the forwarder delegate chained in front.
 //
 // Platform difference in WHERE the payload comes from:
-//   * iOS   — the raw launch payload is in launchOptions[.remoteNotification] at launch, so
-//             this just reads it; no delegate needed.
+//   * iOS   — no delegate needed. An app without a scene manifest gets the raw launch payload
+//             in launchOptions[.remoteNotification], so this just reads it. A UIScene app (every
+//             Unity iOS player from 2022.3.72f1, 6000.0.68f1 and 6000.3.8f1 on) gets empty
+//             launchOptions instead: UIKit hands the tap to the first scene connection as
+//             connectionOptions.notificationResponse, so this wraps the scene delegate's
+//             scene:willConnectToSession:options: and reads it there.
 //   * macOS — the launch key (NSApplicationLaunchUserNotificationKey) response carries an
 //             EMPTY content.userInfo, so the payload must come from the delegate's didReceive.
 //             The launch key's PRESENCE is used only to gate "this launch was a notification
@@ -33,6 +37,7 @@
 #import <AppKit/AppKit.h>
 #else
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #endif
 
 // The launch payload captured for the forwarder's Install to drain. Populated ONLY when a
@@ -68,6 +73,109 @@ static NSString *AxylApnsCaptureUserInfoJson(NSDictionary *userInfo) {
     NSString *json = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
     return json ?: @"{}";
 }
+
+#if !TARGET_OS_OSX
+// UIScene apps: any app whose Info.plist declares UIApplicationSceneManifest. On a notification-tap
+// launch UIKit leaves launchOptions empty in such an app and delivers the tap only to the FIRST
+// scene's scene:willConnectToSession:options:, as connectionOptions.notificationResponse.
+
+// Only the process's first scene connection can carry the launch tap. A scene the system dropped
+// in the background and reconnects for a later tap belongs to a running process; the forwarder
+// relays that tap live, so it must not seed cold start.
+static BOOL s_firstSceneConnected = NO;
+
+API_AVAILABLE(ios(13.0))
+static void AxylApnsCaptureSceneConnection(UISceneConnectionOptions *options) {
+    UNNotificationResponse *response = options.notificationResponse;
+    os_unfair_lock_lock(&s_coldStartLock);
+    BOOL firstConnection = !s_firstSceneConnected;
+    s_firstSceneConnected = YES;
+    if (firstConnection && response != nil && s_pendingColdStartJson == nil
+        && AxylApnsCaptureIsRemote(response.notification)) {
+        s_pendingColdStartJson =
+            AxylApnsCaptureUserInfoJson(response.notification.request.content.userInfo);
+    }
+    os_unfair_lock_unlock(&s_coldStartLock);
+}
+
+// scene:willConnectToSession:options: as a C function: (self, _cmd, scene, session, options).
+typedef void (*AxylApnsWillConnectImp)(id, SEL, id, id, id);
+
+// Wraps scene:willConnectToSession:options: on one scene delegate class and keeps what it did. A
+// method the class defines itself is replaced by one that captures and then calls it; a class
+// without its own gets one that captures and then calls the inherited method, if there is one.
+API_AVAILABLE(ios(13.0))
+static void AxylApnsCaptureWrapWillConnect(Class cls) {
+    SEL selector = @selector(scene:willConnectToSession:options:);
+    Method own = NULL;
+    unsigned int count = 0;
+    Method *methods = class_copyMethodList(cls, &count);
+    for (unsigned int i = 0; i < count; i++) {
+        if (method_getName(methods[i]) == selector) {
+            own = methods[i];
+            break;
+        }
+    }
+    free(methods);
+
+    if (own != NULL) {
+        AxylApnsWillConnectImp original = (AxylApnsWillConnectImp)method_getImplementation(own);
+        method_setImplementation(own, imp_implementationWithBlock(^(id delegate, id scene, id session, id options) {
+            AxylApnsCaptureSceneConnection(options);
+            original(delegate, selector, scene, session, options);
+        }));
+        return;
+    }
+    Class superclass = class_getSuperclass(cls);
+    class_addMethod(cls, selector, imp_implementationWithBlock(^(id delegate, id scene, id session, id options) {
+        AxylApnsCaptureSceneConnection(options);
+        if ([superclass instancesRespondToSelector:selector]) {
+            AxylApnsWillConnectImp inherited =
+                (AxylApnsWillConnectImp)class_getMethodImplementation(superclass, selector);
+            inherited(delegate, selector, scene, session, options);
+        }
+    }), "v@:@@@");
+}
+
+// Wraps each scene delegate class named in Info.plist's UIApplicationSceneManifest, once. A class
+// not registered yet is skipped and picked up by the next call. A delegate class chosen only in
+// code (application:configurationForConnectingSceneSession:options:) is not in the manifest and is
+// not covered; such an app relays the launch tap itself.
+API_AVAILABLE(ios(13.0))
+static void AxylApnsCaptureWrapManifestSceneDelegates(void) {
+    static NSMutableSet<NSString *> *wrapped = nil;
+    if (wrapped == nil) {
+        wrapped = [[NSMutableSet alloc] init];
+    }
+    NSDictionary *manifest = [NSBundle mainBundle].infoDictionary[@"UIApplicationSceneManifest"];
+    if (![manifest isKindOfClass:[NSDictionary class]]) {
+        return; // no scene life cycle: the launchOptions observer covers this app
+    }
+    NSDictionary *configurations = manifest[@"UISceneConfigurations"];
+    if (![configurations isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
+    for (id role in configurations) {
+        NSArray *entries = configurations[role];
+        if (![entries isKindOfClass:[NSArray class]]) {
+            continue;
+        }
+        for (id entry in entries) {
+            NSString *name = [entry isKindOfClass:[NSDictionary class]]
+                ? ((NSDictionary *)entry)[@"UISceneDelegateClassName"] : nil;
+            if (![name isKindOfClass:[NSString class]] || [wrapped containsObject:name]) {
+                continue;
+            }
+            Class cls = NSClassFromString(name);
+            if (cls == Nil) {
+                continue;
+            }
+            [wrapped addObject:name];
+            AxylApnsCaptureWrapWillConnect(cls);
+        }
+    }
+}
+#endif
 
 #if TARGET_OS_OSX
 // True only between launch and the first tap, and only when the app was launched by a
@@ -150,15 +258,26 @@ static AxylApnsColdStartCaptureDelegate *s_captureDelegate = nil;
             }
         }];
 #else
+    // UIScene apps: wrap the manifest's scene delegate class(es) before any scene can connect. A
+    // class not registered this early is picked up at didFinishLaunching, which still comes
+    // before the first scene connection.
+    if (@available(iOS 13.0, *)) {
+        AxylApnsCaptureWrapManifestSceneDelegates();
+    }
     [[NSNotificationCenter defaultCenter]
         addObserverForName:UIApplicationDidFinishLaunchingNotification
         object:nil
         queue:nil
         usingBlock:^(NSNotification *note) {
-            // UIApplicationLaunchOptionsRemoteNotificationKey is deprecated on iOS 26, but it is
-            // still the way to read the payload that cold-LAUNCHED the app. Intentional use —
-            // silence the deprecation so a warnings-as-error consumer project still builds. A
-            // normal launch has no such key, so s_pendingColdStartJson stays nil.
+            if (@available(iOS 13.0, *)) {
+                AxylApnsCaptureWrapManifestSceneDelegates();
+            }
+            // Apps without a scene manifest: the launch payload is in launchOptions, which this
+            // notification carries as userInfo. UIApplicationLaunchOptionsRemoteNotificationKey is
+            // deprecated on iOS 26, but it is still how such an app reads the payload that
+            // cold-LAUNCHED it. Intentional use — silence the deprecation so a warnings-as-error
+            // consumer project still builds. A normal launch, and any UIScene app, has no such
+            // key, so this leaves s_pendingColdStartJson alone.
             #pragma clang diagnostic push
             #pragma clang diagnostic ignored "-Wdeprecated-declarations"
             NSDictionary *remote = note.userInfo[UIApplicationLaunchOptionsRemoteNotificationKey];

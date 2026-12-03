@@ -62,7 +62,7 @@ namespace Hive.Axyl.Samples.Recipes
             var pre = await payments.PrepareSubscriptionAsync(
                 new SubscriptionPrePurchaseRequest
                 {
-                    ProviderId = ToPrepareProvider(m_source.Market),
+                    ProviderId = ToSubscriptionProvider(m_source.Market),
                     ProductId = order.ProductId,
                     Price = order.Price,
                     Currency = order.Currency,
@@ -178,7 +178,7 @@ namespace Hive.Axyl.Samples.Recipes
             var save = await payments.PurchaseSubscriptionAsync(
                 new SubscriptionPurchaseRequest
                 {
-                    ProviderId = ToSaveProvider(pending.Market),
+                    ProviderId = ToSubscriptionProvider(pending.Market),
                     AxylReceipt = pending.AxylReceipt,
                     StoreTransactionId = pending.StoreTransactionId,
                     Price = order.Price,
@@ -282,7 +282,7 @@ namespace Hive.Axyl.Samples.Recipes
             var confirm = await payments.PostSubscriptionAsync(
                 new SubscriptionPurchasePostRequest
                 {
-                    ProviderId = ToConfirmProvider(pending.Market),
+                    ProviderId = ToSubscriptionProvider(pending.Market),
                     AxylReceipt = pending.AxylReceipt,
                     ProductId = string.IsNullOrEmpty(delivery?.ProductId)
                         ? order.ProductId
@@ -335,20 +335,9 @@ namespace Hive.Axyl.Samples.Recipes
             return ConfirmSubscriptionOutcome.Succeeded(pending, confirmedId);
         }
 
-        private static SubscriptionPrePurchaseRequestProviderId ToPrepareProvider(PurchaseMarket market) =>
-            market == PurchaseMarket.Google
-                ? SubscriptionPrePurchaseRequestProviderId.Google
-                : SubscriptionPrePurchaseRequestProviderId.Apple;
-
-        private static SubscriptionPurchaseRequestProviderId ToSaveProvider(PurchaseMarket market) =>
-            market == PurchaseMarket.Google
-                ? SubscriptionPurchaseRequestProviderId.Google
-                : SubscriptionPurchaseRequestProviderId.Apple;
-
-        private static SubscriptionPurchasePostRequestProviderId ToConfirmProvider(PurchaseMarket market) =>
-            market == PurchaseMarket.Google
-                ? SubscriptionPurchasePostRequestProviderId.Google
-                : SubscriptionPurchasePostRequestProviderId.Apple;
+        // Subscriptions are sold on Google Play and the App Store only.
+        private static ProviderId ToSubscriptionProvider(PurchaseMarket market) =>
+            market == PurchaseMarket.Google ? ProviderId.Google : ProviderId.Apple;
 
         private static StartSubscriptionOutcome TranslateStart(
             StartSubscriptionStep step,

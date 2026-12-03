@@ -134,8 +134,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return ProviderLoginBusinessOutcome.ProviderClientInfoNotExists;
                 case AuthLoginProviderResult.ProviderRequestFailed _:
                     return ProviderLoginBusinessOutcome.ProviderRequestFailed;
-                case AuthLoginProviderResult.TerminateService _:
-                    return ProviderLoginBusinessOutcome.ServiceTerminated;
                 case AuthLoginProviderResult.InvalidClientId _:
                     return ProviderLoginBusinessOutcome.InvalidClient;
                 case AuthLoginProviderResult.IpBlocked _:
@@ -166,8 +164,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return ProviderLoginBusinessOutcome.InvalidAuthorizationCode;
                 case TokenIssueTokenResult.AppNotFound _:
                     return ProviderLoginBusinessOutcome.AppNotFound;
-                case TokenIssueTokenResult.TemporarilyUnavailable _:
-                    return ProviderLoginBusinessOutcome.TemporarilyUnavailable;
                 default:
                     return ProviderLoginBusinessOutcome.Unrecognized;
             }

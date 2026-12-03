@@ -84,7 +84,7 @@ namespace Hive.Axyl.Samples.Recipes
             var restore = await payments.RestorePurchasesAsync(
                 new PurchaseRestoreRequest
                 {
-                    ProviderId = PurchaseProviders.ToRestore(m_source.Market),
+                    ProviderId = PurchaseProviders.ToProviderId(m_source.Market),
                     Country = query.Country,
                     Language = query.Language,
                     ServerId = query.ServerId,

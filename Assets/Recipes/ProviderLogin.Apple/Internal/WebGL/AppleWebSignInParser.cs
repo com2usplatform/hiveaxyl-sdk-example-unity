@@ -70,8 +70,14 @@ namespace Hive.Axyl.Samples.Recipes
                 AuthorizationCode = code,
                 IdentityToken = token,
                 UserIdentifier = String(claims, "sub"),
-                Email = email,
-                UserName = new AppleUserName { GivenName = profile.FirstName, FamilyName = profile.LastName },
+                // Absent values are null, as the native add-on reports them: Apple sends the user
+                // object, with the email and name, on the first authorization only.
+                Email = NullIfEmpty(email),
+                UserName = name == null ? null : new AppleUserName
+                {
+                    GivenName = NullIfEmpty(profile.FirstName),
+                    FamilyName = NullIfEmpty(profile.LastName),
+                },
                 RealUserStatus = RealUserStatus.Unsupported,
             }, json);
         }
@@ -106,6 +112,8 @@ namespace Hive.Axyl.Samples.Recipes
         private static string String(Dictionary<string, (JsonTokenType Type, string Value)> obj, string key) =>
             obj != null && obj.TryGetValue(key, out var value) && value.Type == JsonTokenType.String
                 ? value.Value : string.Empty;
+
+        private static string NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
         private static Dictionary<string, (JsonTokenType Type, string Value)> Object(
             Dictionary<string, (JsonTokenType Type, string Value)> obj, string key) =>

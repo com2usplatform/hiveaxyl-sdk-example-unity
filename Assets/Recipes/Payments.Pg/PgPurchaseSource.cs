@@ -85,7 +85,7 @@ namespace Hive.Axyl.Samples.Recipes
             var result = await payments.CreatePaymentUrlAsync(
                 new OrderRequest
                 {
-                    ProviderId = OrderRequestProviderId.Pg,
+                    ProviderId = ProviderId.Pg,
                     ProductId = order.ProductId,
                     Quantity = m_quantity,
                     Os = os.Value,

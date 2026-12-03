@@ -74,9 +74,6 @@ namespace Hive.Axyl.Samples.Recipes
         /// </remarks>
         InvalidGuestToken,
 
-        /// <summary>The service has been terminated for this app.</summary>
-        ServiceTerminated,
-
         /// <summary>The client id is not one this app may use.</summary>
         InvalidClient,
 
@@ -88,12 +85,6 @@ namespace Hive.Axyl.Samples.Recipes
 
         /// <summary>The app id is unknown to the server.</summary>
         AppNotFound,
-
-        /// <summary>
-        /// Token issuance is temporarily unavailable. Keep the returned Guest credential and use it
-        /// to restore the account on a later attempt; do not repeat the new-account creation flow.
-        /// </summary>
-        TemporarilyUnavailable,
 
         /// <summary>The token endpoint does not support the requested grant type.</summary>
         UnsupportedGrantType,
