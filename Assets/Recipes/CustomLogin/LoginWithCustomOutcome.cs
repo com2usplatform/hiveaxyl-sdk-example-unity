@@ -55,9 +55,6 @@ namespace Hive.Axyl.Samples.Recipes
         /// </summary>
         InvalidGrantKey,
 
-        /// <summary>The service has been terminated for this app.</summary>
-        ServiceTerminated,
-
         /// <summary>The client id is not one this app may use.</summary>
         InvalidClient,
 
@@ -66,13 +63,6 @@ namespace Hive.Axyl.Samples.Recipes
 
         /// <summary>The app id is unknown to the server.</summary>
         AppNotFound,
-
-        /// <summary>
-        /// Token issuance is temporarily unavailable after the grant key was redeemed.
-        /// To start a new login attempt, obtain a fresh grant key from the game's server.
-        /// Do not repeat LoginWithCustomAsync with the redeemed key.
-        /// </summary>
-        TemporarilyUnavailable,
 
         /// <summary>The provider the grant key was issued for is not configured for this app.</summary>
         ProviderConfigNotFound,

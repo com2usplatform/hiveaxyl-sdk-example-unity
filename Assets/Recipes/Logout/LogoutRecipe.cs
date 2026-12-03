@@ -16,8 +16,10 @@ namespace Hive.Axyl.Samples.Recipes
     /// Requires initialized Core with <c>AddAuth</c> and an active session.
     /// Read <see cref="LogoutOutcome.SessionCleared"/> separately from the result status.
     /// Failure or cancellation does not necessarily mean the local session was cleared.
-    /// A session replaced during logout is left untouched.
-    /// The app owns stored credentials, navigation, and retry decisions.
+    /// A failure that reaches no verdict from the server (a network failure, a timeout, a 5xx, an
+    /// error response without the server's code) still clears the session, because the player
+    /// asked to log out; a refusal the server names keeps it. A session replaced during logout is
+    /// left untouched. The app owns stored credentials, navigation, and retry decisions.
     /// </remarks>
     public sealed class LogoutRecipe
     {
@@ -72,7 +74,8 @@ namespace Hive.Axyl.Samples.Recipes
             // clear this one — see ClearIfUnchanged.
             var sessionAtStart = session.AccessToken;
 
-            var result = await auth.LogoutPlayerAsync(new ApiCallContext { Token = cancellationToken });
+            var result = await auth.LogoutPlayerAsync(
+                new LogoutPlayerRequest(), new ApiCallContext { Token = cancellationToken });
             var classification = SdkResultClassification.Of(result);
 
             var serverEndedIt = classification.Kind == SdkResultKind.Success;
@@ -104,12 +107,18 @@ namespace Hive.Axyl.Samples.Recipes
                         classification.UnknownCode, classification.RawJson);
 
                 case SdkResultKind.UserCanceled:
-                case SdkResultKind.UntypedProblem:
-                    // The call did not get through. The session stays: do not let a
-                    // Recipe delete session state on a network failure or timeout alone, and a
-                    // logout that could not be delivered has not happened. The app can retry.
+                    // The caller withdrew the request, so the session stays.
                     return LogoutOutcome.Failed(
                         LogoutStep.Logout, classification.Problem, false);
+
+                case SdkResultKind.UntypedProblem:
+                    // The call failed. Without a verdict from the server the player's request still
+                    // stands, so the session is cleared; a refusal the server named keeps it. The
+                    // status stays Failure either way, because the server call did not succeed.
+                    return LogoutOutcome.Failed(
+                        LogoutStep.Logout,
+                        classification.Problem,
+                        ReachedNoVerdict(classification.Problem) && ClearIfUnchanged(session, sessionAtStart));
 
                 default:
                     var businessOutcome = Map(result);
@@ -117,6 +126,43 @@ namespace Hive.Axyl.Samples.Recipes
                         ? LogoutOutcome.Unrecognized(string.Empty, classification.RawJson)
                         : LogoutOutcome.Business(businessOutcome, classification.RawJson);
             }
+        }
+
+        /// <summary>
+        /// Whether a failed logout call ended without a verdict from the server: a network failure, a
+        /// timeout, a 5xx or 429 with or without the server's code, or an error response that carries
+        /// no code of the server's own.
+        /// </summary>
+        /// <remarks>
+        /// Logging out is the player's own request to end the session. A failure that reaches no
+        /// verdict does not withdraw that request, so it must not leave the player signed in on the
+        /// next launch: the session is cleared as if the server had answered. Only a refusal the
+        /// server names keeps the session, which is a 4xx other than 429 carrying the server's
+        /// code, common Failure codes included. Codes the SDK assigns itself (<c>Net_</c> for
+        /// transport failures, <c>HTTP 500</c> for a response without a code) are not the server's
+        /// verdict. A cancelled call is not a failure to decide: cancelling withdraws the request,
+        /// so the session stays.
+        /// </remarks>
+        private static bool ReachedNoVerdict(HiveError problem)
+        {
+            switch (problem.Code)
+            {
+                case HiveErrorCode.Cancelled:
+                    return false;
+                case HiveErrorCode.Internal:
+                case HiveErrorCode.Unimplemented:
+                case HiveErrorCode.Unavailable:
+                case HiveErrorCode.DeadlineExceeded:
+                // A 429 is a temporary failure the SDK sends again, not a refusal, even with the
+                // server's code.
+                case HiveErrorCode.ResourceExhausted:
+                    return true;
+            }
+
+            var code = problem.ExternalCode;
+            return string.IsNullOrEmpty(code)
+                || code.StartsWith("HTTP ", StringComparison.Ordinal)
+                || code.StartsWith("Net_", StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -143,8 +189,6 @@ namespace Hive.Axyl.Samples.Recipes
         {
             switch (result)
             {
-                case AuthLogoutPlayerResult.TerminateService _:
-                    return LogoutBusinessOutcome.ServiceTerminated;
                 case AuthLogoutPlayerResult.GuestSignoutBlocked _:
                     return LogoutBusinessOutcome.GuestSignoutBlocked;
                 case AuthLogoutPlayerResult.AppIdMismatch _:

@@ -44,7 +44,7 @@ namespace Hive.Axyl.Samples.Recipes
             var result = await payments.InitiatePurchaseAsync(
                 new PurchaseInitRequest
                 {
-                    ProviderId = PurchaseInitRequestProviderId.Steam,
+                    ProviderId = ProviderId.Steam,
                     ProductId = order.ProductId,
                     Country = order.Country,
                     Currency = order.Currency,

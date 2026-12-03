@@ -8,6 +8,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 An entry earns its place here by customer impact at ship time: a change with no effect
 on the Recipes or on the behaviour they ship does not belong here.
 
+## [3.0.0] - 2026-12-03
+
+Verified against Hive Axyl SDK for Unity 2.0.0.
+
+### Changed
+
+- `LogoutRecipe` clears the local session when the logout call fails without a verdict from the
+  server: a network failure, a timeout, a 5xx or 429 with or without the server's code, or an
+  error response that carries no code of the server's own. The player asked to log out, and
+  keeping the session would sign them straight back in on the next launch. `Status` stays
+  `Failure` with the SDK error preserved, and `SessionCleared` is `true`. A refusal the server
+  names (a 4xx other than 429 carrying its code, common Failure codes included) and a cancelled
+  call keep the session as before. Apps that delete their saved auto-login data on
+  `SessionCleared` need no change.
+
+### Removed
+
+- `ServiceTerminated` from `AutoLoginBusinessOutcome`, `LoginWithCustomBusinessOutcome`,
+  `LoginAsGuestBusinessOutcome`, `LinkProviderBusinessOutcome`, `LogoutBusinessOutcome`,
+  `ProviderLoginBusinessOutcome` and `LoginWithUsernameBusinessOutcome`. A response that
+  still carries the `terminate_service` code reaches the Recipe as `Unrecognized`, with the
+  code in `UnknownOutcomeCode`.
+- `TemporarilyUnavailable` from `AutoLoginBusinessOutcome`, `LoginWithCustomBusinessOutcome`,
+  `LoginAsGuestBusinessOutcome`, `ProviderLoginBusinessOutcome` and
+  `LoginWithUsernameBusinessOutcome`, following the SDK's removal of
+  `TokenIssueTokenResult.TemporarilyUnavailable`. The token server no longer returns the
+  `temporarily_unavailable` code: a temporary token outage reaches the Recipe as `Failure`,
+  with `Unavailable` in the preserved `HiveError`. A response that still carries the code
+  reaches the Recipe as `Unrecognized`, with the code in `UnknownOutcomeCode`.
+
+Both removals shift the members that follow them. In `LinkProviderBusinessOutcome` and
+`LogoutBusinessOutcome`, the members after `ServiceTerminated` move down by one. In the other
+five enums, the members between the two removed values move down by one and the members after
+`TemporarilyUnavailable` move down by two. Compare the values by name, not by stored integer.
+
+### Fixed
+
+- `ApnsColdStartCapture.mm` (Push.Apns) captures the notification that launched the app on iOS
+  in a UIScene app, which every Unity iOS player is from 2022.3.72f1, 6000.0.68f1 and
+  6000.3.8f1 on. UIKit leaves `launchOptions` empty there and hands the tap to the first scene
+  connection, so `GetColdStartNotificationAsync` returned `null` after a notification launch.
+  The capturer now also reads `connectionOptions.notificationResponse` through the scene
+  delegate named in `UIApplicationSceneManifest`; an app without a scene manifest keeps the
+  `launchOptions` path. Copy the updated file into your project.
+
 ## [2.0.0] - 2026-10-26
 
 Verified against Hive Axyl SDK for Unity 1.0.1.

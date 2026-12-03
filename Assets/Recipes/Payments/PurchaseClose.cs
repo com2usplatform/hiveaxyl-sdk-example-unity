@@ -102,7 +102,7 @@ namespace Hive.Axyl.Samples.Recipes
                     new PurchaseFinalizeRequest
                     {
                         AxylReceipt = finalizeReceipt,
-                        ProviderId = PurchaseProviders.ToFinalize(pending.Market),
+                        ProviderId = PurchaseProviders.ToProviderId(pending.Market),
                     },
                     new ApiCallContext { Token = cancellationToken });
             }

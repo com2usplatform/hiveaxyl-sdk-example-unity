@@ -11,7 +11,7 @@ using Hive.Axyl.Auth;
 using Hive.Axyl.Core;
 using Hive.Axyl.Core.Unity;
 
-var config = CoreConfig.CreateBuilder(appId).Build();
+var config = CoreConfig.CreateBuilder(appId).SetOAuthClientId(clientId).Build();
 HiveBootstrap.Initialize(config, builder =>
 {
     builder.AddAuth().AddToken();
@@ -19,13 +19,15 @@ HiveBootstrap.Initialize(config, builder =>
 });
 ```
 
-Import each extension method's module/addon namespace. Configuration values such as `appId` come from your app.
+Import each extension method's module/addon namespace. Configuration values such as `appId` and `clientId` come
+from your app. `AddToken` turns on automatic token refresh, which sends `clientId`, so `Initialize` throws when
+`clientId` is missing. An app that does not use automatic refresh turns it off with `SetAutoRefresh(false)`.
 Capability registration uses production by default. Use `AddPayments(sandbox: true)` for payment sandbox,
 or an explicit base URL when required. A sandbox overload exists only for capabilities that support it.
 
-On supported players, WebAuth needs `ExternalUserAgentService.Register` after bootstrap, plus
-`WindowsLoopbackService.Register` on Windows. Native Apple sign-in on macOS needs `AppleSignInService.Register`.
-Follow the installed addon's instructions for other platforms; do not call unavailable native services in the Editor.
+Register each add-on with its `Add...()` method from Adapters.md, such as `AddWebAuth()` or `AddAppleSignIn()`.
+An add-on registers only on the player platforms it supports, never in the Editor.
+Follow the installed addon's platform setup for anything else it needs.
 
 ## Session ownership
 
@@ -100,10 +102,12 @@ Subscribe to notification events for reception/navigation. One application owner
 startup buffer and route the result when navigation is ready:
 
 - APNs: await the forwarder's `ColdStartRelayed`, then call `IAPNSPlugin.GetColdStartNotificationAsync`.
-  Check `Data.Notification.UserInfoJson` for content.
-- FCM: call `IFCMPlugin.GetColdStartMessageAsync` and check `Data.Message.MessageId`.
+  `Data.Notification` is `null` when there is no launch notification to return, including on a second read;
+  otherwise read its `UserInfoJson` for content.
+- FCM: call `IFCMPlugin.GetColdStartMessageAsync`. `Data.Message` is `null` when there is no notification tap
+  to return.
 
-Normal launches may return objects with empty fields. Subscribe to `TokenRefreshed` and serialize registration:
+Subscribe to `TokenRefreshed` and serialize registration:
 retain the latest token during preparation, then repeat after success only if it differs from the registered token.
 Stop on failure/cancellation and unregister handlers at teardown.
 

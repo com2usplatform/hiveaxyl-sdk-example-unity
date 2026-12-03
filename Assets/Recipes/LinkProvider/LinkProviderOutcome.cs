@@ -86,9 +86,6 @@ namespace Hive.Axyl.Samples.Recipes
         /// <summary>The console configuration for this provider has no client info.</summary>
         ProviderClientInfoNotExists,
 
-        /// <summary>The service has been terminated for this app.</summary>
-        ServiceTerminated,
-
         /// <summary>The app id is unknown to the server.</summary>
         AppNotFound,
 

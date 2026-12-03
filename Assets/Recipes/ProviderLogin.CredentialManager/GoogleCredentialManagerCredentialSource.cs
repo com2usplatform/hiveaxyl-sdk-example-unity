@@ -101,14 +101,11 @@ namespace Hive.Axyl.Samples.Recipes
             {
                 Options = new[]
                 {
-                    new CredentialOption
+                    new CredentialOption.SignInWithGoogle(new SignInWithGoogleOption
                     {
-                        SignInWithGoogle = new SignInWithGoogleOption
-                        {
-                            WebClientId = m_webClientId,
-                            Nonce = nonce,
-                        },
-                    },
+                        WebClientId = m_webClientId,
+                        Nonce = nonce,
+                    }),
                 },
             };
 
@@ -119,8 +116,8 @@ namespace Hive.Axyl.Samples.Recipes
         private static ProviderCredentialOutcome CredentialFrom(
             AndroidCredentialManagerServiceLoginResult result, string nonce)
         {
-            var google = (result as AndroidCredentialManagerServiceLoginResult.Success)
-                ?.Data?.Selected?.GoogleIdToken;
+            var google = ((result as AndroidCredentialManagerServiceLoginResult.Success)
+                ?.Data?.Selected as Credential.GoogleIdToken)?.Value;
             if (google == null || string.IsNullOrEmpty(google.IdToken))
             {
                 return ProviderCredentialOutcome.Failed(new HiveError(

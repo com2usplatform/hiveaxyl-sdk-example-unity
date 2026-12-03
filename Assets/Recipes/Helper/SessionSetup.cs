@@ -86,6 +86,17 @@ namespace Hive.Axyl.Samples.Recipes
     /// </summary>
     internal static class SessionSetup
     {
+        private static readonly long s_maxUnixSeconds = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
+
+        /// <summary>
+        /// Converts an expiry in Unix seconds to a time, saturating at
+        /// <see cref="DateTimeOffset.MaxValue"/> for a value past it.
+        /// </summary>
+        internal static DateTimeOffset ExpiryFromUnixSeconds(long seconds) =>
+            seconds > s_maxUnixSeconds
+                ? DateTimeOffset.MaxValue
+                : DateTimeOffset.FromUnixTimeSeconds(seconds);
+
         /// <summary>
         /// Exchanges <paramref name="authorizationCode"/> for tokens and, when they are usable,
         /// installs the session.
@@ -179,7 +190,8 @@ namespace Hive.Axyl.Samples.Recipes
                 return SessionSetupResult.Cancelled();
             }
 
-            session.SetSession(accessToken, refreshToken, playerId, expiresAtSec);
+            session.SetSession(new SessionSnapshot(
+                accessToken, refreshToken, playerId, ExpiryFromUnixSeconds(expiresAtSec)));
             return SessionSetupResult.Established();
         }
     }

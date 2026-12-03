@@ -144,7 +144,8 @@ namespace Hive.Axyl.Samples.Recipes
 
             // Fire-and-forget: the RPC resolves a pending GetTokenAsync and raises
             // TokenRefreshed.
-            _ = plugin.NotifyDidRegisterForRemoteNotificationsAsync(deviceToken);
+            _ = plugin.NotifyDidRegisterForRemoteNotificationsAsync(
+                new APNSServiceNotifyDidRegisterForRemoteNotificationsRequest { DeviceToken = deviceToken });
         }
 
         [AOT.MonoPInvokeCallback(typeof(FailCallback))]
@@ -156,7 +157,10 @@ namespace Hive.Axyl.Samples.Recipes
                 return;
             }
 
-            _ = plugin.NotifyDidFailToRegisterAsync(errorDescription ?? string.Empty);
+            _ = plugin.NotifyDidFailToRegisterAsync(new APNSServiceNotifyDidFailToRegisterRequest
+            {
+                ErrorDescription = errorDescription ?? string.Empty,
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(NotificationCallback))]
@@ -169,7 +173,10 @@ namespace Hive.Axyl.Samples.Recipes
             }
 
             // Fire-and-forget: raises NotificationPresented on the foreground path.
-            _ = plugin.NotifyWillPresentNotificationAsync(ParseNotification(notificationJson));
+            _ = plugin.NotifyWillPresentNotificationAsync(new APNSServiceNotifyWillPresentNotificationRequest
+            {
+                Notification = ParseNotification(notificationJson),
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(ResponseCallback))]
@@ -183,9 +190,11 @@ namespace Hive.Axyl.Samples.Recipes
 
             // Raises NotificationOpened on the tap path; the actionIdentifier
             // rides along (default tap or a custom action).
-            _ = plugin.NotifyDidReceiveResponseAsync(
-                ParseNotification(notificationJson),
-                actionIdentifier ?? string.Empty);
+            _ = plugin.NotifyDidReceiveResponseAsync(new APNSServiceNotifyDidReceiveResponseRequest
+            {
+                Notification = ParseNotification(notificationJson),
+                ActionIdentifier = actionIdentifier ?? string.Empty,
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(ColdStartCallback))]
@@ -216,7 +225,8 @@ namespace Hive.Axyl.Samples.Recipes
         private static async System.Threading.Tasks.Task RelayColdStart(
             IAPNSPlugin plugin, string userInfoJson)
         {
-            await plugin.NotifyColdStartNotificationAsync(userInfoJson);
+            await plugin.NotifyColdStartNotificationAsync(
+                new APNSServiceNotifyColdStartNotificationRequest { UserInfoJson = userInfoJson });
             s_coldStartRelay.TrySetResult(true);
         }
 

@@ -223,7 +223,6 @@ namespace Hive.Axyl.Samples.Recipes
             var result = await tokens.IssueTokenAsync(
                 new RefreshTokenTokenRequest
                 {
-                    GrantType = "refresh_token",
                     ClientId = m_clientId,
                     RefreshToken = stored.RefreshToken,
                 },
@@ -269,7 +268,9 @@ namespace Hive.Axyl.Samples.Recipes
                     "The refresh carries no expiresIn and the access token no readable exp claim."));
             }
 
-            session.SetSession(accessToken, ok.Data.RefreshToken, stored.PlayerId, expiresAtSec);
+            session.SetSession(new SessionSnapshot(
+                accessToken, ok.Data.RefreshToken, stored.PlayerId,
+                SessionSetup.ExpiryFromUnixSeconds(expiresAtSec)));
 
             // No block status is available on this route. Query player status separately if needed.
             return AutoLoginOutcome.Succeeded(stored.PlayerId, isBlocked: null);
@@ -350,8 +351,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return AutoLoginBusinessOutcome.AppIdMismatch;
                 case AuthLoginWithAccessTokenResult.InvalidGatewayContext _:
                     return AutoLoginBusinessOutcome.InvalidGatewayContext;
-                case AuthLoginWithAccessTokenResult.TerminateService _:
-                    return AutoLoginBusinessOutcome.ServiceTerminated;
                 case AuthLoginWithAccessTokenResult.InvalidClientId _:
                     return AutoLoginBusinessOutcome.InvalidClient;
                 case AuthLoginWithAccessTokenResult.IpBlocked _:
@@ -384,8 +383,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return AutoLoginBusinessOutcome.InvalidAuthorizationCode;
                 case TokenIssueTokenResult.AppNotFound _:
                     return AutoLoginBusinessOutcome.AppNotFound;
-                case TokenIssueTokenResult.TemporarilyUnavailable _:
-                    return AutoLoginBusinessOutcome.TemporarilyUnavailable;
                 default:
                     return AutoLoginBusinessOutcome.Unrecognized;
             }

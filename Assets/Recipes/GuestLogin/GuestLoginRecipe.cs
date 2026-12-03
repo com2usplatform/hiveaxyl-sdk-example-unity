@@ -265,8 +265,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return LoginAsGuestBusinessOutcome.InvalidGrantKey;
                 case AuthCreateGuestResult.GrantRequiredMissing _:
                     return LoginAsGuestBusinessOutcome.GrantKeyRequired;
-                case AuthCreateGuestResult.TerminateService _:
-                    return LoginAsGuestBusinessOutcome.ServiceTerminated;
                 case AuthCreateGuestResult.InvalidClientId _:
                     return LoginAsGuestBusinessOutcome.InvalidClient;
                 case AuthCreateGuestResult.IpBlocked _:
@@ -286,8 +284,6 @@ namespace Hive.Axyl.Samples.Recipes
             {
                 case AuthLoginGuestResult.InvalidGuestToken _:
                     return LoginAsGuestBusinessOutcome.InvalidGuestToken;
-                case AuthLoginGuestResult.TerminateService _:
-                    return LoginAsGuestBusinessOutcome.ServiceTerminated;
                 case AuthLoginGuestResult.InvalidClientId _:
                     return LoginAsGuestBusinessOutcome.InvalidClient;
                 case AuthLoginGuestResult.IpBlocked _:
@@ -318,8 +314,6 @@ namespace Hive.Axyl.Samples.Recipes
                     return LoginAsGuestBusinessOutcome.InvalidAuthorizationCode;
                 case TokenIssueTokenResult.AppNotFound _:
                     return LoginAsGuestBusinessOutcome.AppNotFound;
-                case TokenIssueTokenResult.TemporarilyUnavailable _:
-                    return LoginAsGuestBusinessOutcome.TemporarilyUnavailable;
                 default:
                     return LoginAsGuestBusinessOutcome.Unrecognized;
             }

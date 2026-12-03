@@ -21,9 +21,16 @@ add-on's code is never in it.
 ### iOS (APNs)
 
 Nothing to configure. Both `.mm` files are iOS plugins, so Unity links them into the Xcode
-project as `__Internal`; the capturer's `+load` runs before launch completes, so cold start
-works out of the box. The local-notification add-on is macOS-only, so its forwarder has no
-iOS part.
+project as `__Internal`, and the capturer's `+load` runs before launch completes. It reads the
+launch tap where UIKit puts it: `launchOptions` in an app without a scene manifest, and the
+first scene connection's `connectionOptions.notificationResponse` in a UIScene app, whose
+`launchOptions` stay empty on a notification launch. Every Unity iOS player from 2022.3.72f1,
+6000.0.68f1 and 6000.3.8f1 on is a UIScene app; for it the capturer wraps
+`scene:willConnectToSession:options:` on the scene delegate that Info.plist's
+`UIApplicationSceneManifest` names (`UnityScene` in a Unity build). A scene delegate chosen only
+in code, in `application:configurationForConnectingSceneSession:options:`, is not covered; such
+an app relays the launch tap itself. The local-notification add-on is macOS-only, so its
+forwarder has no iOS part.
 
 ### macOS (standalone)
 
@@ -66,14 +73,20 @@ and cold start is not supported in that configuration.
 
 ## Wiring
 
-Call `Install` after the add-on instance is available (after `HiveBootstrap.Initialize`):
+Call `Install` after `HiveBootstrap.Initialize` has registered the add-on with `AddAPNS()` or
+`AddAppleNotification()`. An add-on registers only on the player platforms it supports, so
+resolve it with `TryResolve`:
 
 ```csharp
-var apns = HiveCore.Resolve<IAPNSPlugin>();
-ApnsRemoteNotificationForwarder.Install(apns);
+if (HiveCore.TryResolve<IAPNSPlugin>(out var apns))
+{
+    ApnsRemoteNotificationForwarder.Install(apns);
+}
 
-var local = HiveCore.Resolve<ILocalNotificationApplePlugin>();   // macOS
-LocalNotificationAppleForwarder.Install(local);
+if (HiveCore.TryResolve<ILocalNotificationApplePlugin>(out var local))   // macOS
+{
+    LocalNotificationAppleForwarder.Install(local);
+}
 ```
 
 Calling `Install` again is harmless: callbacks go to the plugin passed to the latest call. If
@@ -113,17 +126,17 @@ this task is the one signal that this launch's cold-start state is settled:
 
 ```csharp
 await ApnsRemoteNotificationForwarder.ColdStartRelayed;
-var result = await apns.GetColdStartNotificationAsync();
+var result = await apns.GetColdStartNotificationAsync(
+    new APNSServiceGetColdStartNotificationRequest());
 if (result is ApnsServiceGetColdStartNotificationResult.Success ok
-    && !string.IsNullOrEmpty(ok.Data.Notification.UserInfoJson))
+    && ok.Data.Notification != null)
 {
     var launching = ok.Data.Notification; // the notification that launched the app
 }
 ```
 
-`UserInfoJson` is the unset check: the response's `Notification` is never null, a launch
-without a notification returns it with every field at its default, and a relayed payload
-always fills `UserInfoJson`. Unset also comes back on the second read (single use), when the
+`Notification` is the unset check: a launch without a notification returns it as `null`, and
+a relayed payload always fills it. It is also `null` on the second read (single use), when the
 capturer is not in the build (macOS bare `.app`), and when read without awaiting
 `ColdStartRelayed`.
 
@@ -161,10 +174,10 @@ bundle after any `.mm` change.
 
 ## Verifying
 
-In the Unity Editor and on non-Apple targets the native plugin is not linked: `Install` is a
-no-op and the calls report Failure. Verify APNs on an **iOS device or a macOS build**, local
-notifications in a **macOS build** (on iOS,
-`HiveCore.Resolve<ILocalNotificationApplePlugin>()` throws `RegistrationNotFoundException`):
+In the Unity Editor and on non-Apple targets the add-ons register nothing: `TryResolve`
+returns false and `HiveCore.Resolve` throws `RegistrationNotFoundException`. Verify APNs on an
+**iOS device or a macOS build**, local notifications in a **macOS build** (on iOS the local
+add-on is not registered either):
 
 1. Grant permission (`RequestAuthorizationAsync` / `RequestPermissionAsync`).
 2. APNs: `GetTokenAsync` returns a token and `TokenRefreshed` fires.

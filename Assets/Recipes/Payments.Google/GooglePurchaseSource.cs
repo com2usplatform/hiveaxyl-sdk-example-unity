@@ -62,7 +62,7 @@ namespace Hive.Axyl.Samples.Recipes
                     "The Google Play Billing plugin is not registered. It resolves on Android only."));
             }
 
-            var connected = await billing.StartConnectionAsync(cancellationToken);
+            var connected = await billing.StartConnectionAsync(new StartConnectionRequest(), cancellationToken);
             if (!IsConnected(connected))
             {
                 return FromAddonFailure(connected, "connecting to Play Billing");
@@ -72,7 +72,12 @@ namespace Hive.Axyl.Samples.Recipes
             // refuses a product this session has not queried, and the subscription's offer token
             // exists nowhere but in this answer.
             var details = await billing.QueryProductDetailsAsync(
-                new[] { order.ProductId }, productType, cancellationToken);
+                new QueryProductDetailsRequest
+                {
+                    ProductIds = new[] { order.ProductId },
+                    ProductType = productType,
+                },
+                cancellationToken);
             if (cancellationToken.IsCancellationRequested)
             {
                 return StorePurchaseResult.Failed(new HiveError(
@@ -243,7 +248,7 @@ namespace Hive.Axyl.Samples.Recipes
             var confirm = await payments.RequestPurchaseAsync(
                 new PurchasePostRequest
                 {
-                    ProviderId = PurchasePostRequestProviderId.Google,
+                    ProviderId = ProviderId.Google,
                     AxylReceipt = pending.AxylReceipt,
 
                     ProductId = pending.Order?.ProductId,
@@ -262,7 +267,8 @@ namespace Hive.Axyl.Samples.Recipes
                 return confirm;
             }
 
-            var consumed = await billing.ConsumeAsync(pending.FinishToken, cancellationToken);
+            var consumed = await billing.ConsumeAsync(
+                new ConsumeRequest { PurchaseToken = pending.FinishToken }, cancellationToken);
 
             // After confirmation, PurchaseNotFound means nothing remains to consume.
             return consumed is GooglePlayBillingServiceConsumeResult.PurchaseNotFound
@@ -288,13 +294,14 @@ namespace Hive.Axyl.Samples.Recipes
                     "The Google Play Billing plugin is not registered. It resolves on Android only."));
             }
 
-            var connected = await billing.StartConnectionAsync(cancellationToken);
+            var connected = await billing.StartConnectionAsync(new StartConnectionRequest(), cancellationToken);
             if (!IsConnected(connected))
             {
                 return OpenPurchasesRefused(connected, "connecting to Play Billing");
             }
 
-            var result = await billing.QueryPurchasesAsync(ProductType.Inapp, cancellationToken);
+            var result = await billing.QueryPurchasesAsync(
+                new QueryPurchasesRequest { ProductType = ProductType.Inapp }, cancellationToken);
             if (!(result is GooglePlayBillingServiceQueryPurchasesResult.Success listed))
             {
                 return OpenPurchasesRefused(result, "listing the open purchases");
@@ -348,7 +355,8 @@ namespace Hive.Axyl.Samples.Recipes
             }
 
             var acknowledged = await billing.AcknowledgePurchaseAsync(
-                pending.FinishToken, cancellationToken);
+                new AcknowledgePurchaseRequest { PurchaseToken = pending.FinishToken },
+                cancellationToken);
             return acknowledged is GooglePlayBillingServiceAcknowledgePurchaseResult.AlreadyAcknowledged
                 ? new GooglePlayBillingServiceAcknowledgePurchaseResult.Success(
                     new AcknowledgePurchaseResponse())
@@ -391,8 +399,8 @@ namespace Hive.Axyl.Samples.Recipes
             productType == ProductType.Subs ? "a subscription" : "an in-app";
 
         // The token Play wants on the launch: a subscription's first offer (the base plan), a
-        // multi-offer one-time product's first offer, and empty for a simple one-time product —
-        // which is what launchBillingFlow expects there.
+        // multi-offer one-time product's first offer, and null for a simple one-time product.
+        // Play Billing rejects an empty token, so a product without one must send none.
         // first offer with a token; a game choosing by offerId or tags picks here.
         private static string OfferToken(GoogleProductDetails product)
         {
@@ -412,7 +420,8 @@ namespace Hive.Axyl.Samples.Recipes
                 }
             }
 
-            return product.OneTimePurchaseOfferDetails?.OfferToken ?? string.Empty;
+            var single = product.OneTimePurchaseOfferDetails?.OfferToken;
+            return string.IsNullOrEmpty(single) ? null : single;
         }
 
         // Preserve the original receipt JSON and signature.

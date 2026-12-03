@@ -82,7 +82,7 @@ namespace Hive.Axyl.Samples.Recipes
                     "The FCM plugin is not registered. It resolves on Android only."));
             }
 
-            var token = await plugin.GetTokenAsync(cancellationToken);
+            var token = await plugin.GetTokenAsync(new GetTokenRequest(), cancellationToken);
             if (token is FcmServiceGetTokenResult.Success issued
                 && !string.IsNullOrEmpty(issued.Data?.Token))
             {

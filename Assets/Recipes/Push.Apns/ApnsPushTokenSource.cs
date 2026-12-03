@@ -95,7 +95,8 @@ namespace Hive.Axyl.Samples.Recipes
                     "The APNs plugin is not registered. It resolves on iOS and macOS only."));
             }
 
-            var environment = await plugin.GetProviderEnvironmentAsync(cancellationToken);
+            var environment = await plugin.GetProviderEnvironmentAsync(
+                new APNSServiceGetProviderEnvironmentRequest(), cancellationToken);
             if (!(environment is ApnsServiceGetProviderEnvironmentResult.Success env))
             {
                 var envClass = SdkResultClassification.Of(environment);
@@ -106,7 +107,7 @@ namespace Hive.Axyl.Samples.Recipes
                         + $"{envClass.UnknownCode}"));
             }
 
-            var token = await plugin.GetTokenAsync(cancellationToken);
+            var token = await plugin.GetTokenAsync(new APNSServiceGetTokenRequest(), cancellationToken);
             if (token is ApnsServiceGetTokenResult.Success issued
                 && !string.IsNullOrEmpty(issued.Data?.Token))
             {
@@ -230,11 +231,14 @@ namespace Hive.Axyl.Samples.Recipes
         private static async Task<PushAuthorizationResult> AskAddonAsync(
             IAPNSPlugin plugin, CancellationToken cancellationToken) =>
             FromAddon(await plugin.RequestAuthorizationAsync(
-                new[]
+                new APNSServiceRequestAuthorizationRequest
                 {
-                    UNAuthorizationOption.Alert,
-                    UNAuthorizationOption.Badge,
-                    UNAuthorizationOption.Sound,
+                    Options = new[]
+                    {
+                        UNAuthorizationOption.Alert,
+                        UNAuthorizationOption.Badge,
+                        UNAuthorizationOption.Sound,
+                    },
                 },
                 cancellationToken));
 #endif

@@ -225,7 +225,8 @@ namespace Hive.Axyl.Samples.Recipes
             }
         }
 
-        // Accept defined language values other than Unspecified. Input that starts with a digit is
+        // Accept defined language values other than Unspecified and Unrecognized, which have no wire
+        // value: the SDK refuses a request carrying either. Input that starts with a digit is
         // rejected before parsing.
         private static bool TryLanguage(string code, out LanguageCode language)
         {
@@ -243,6 +244,7 @@ namespace Hive.Axyl.Samples.Recipes
 
             return Enum.TryParse(normalized, ignoreCase: true, out language)
                 && language != LanguageCode.Unspecified
+                && language != LanguageCode.Unrecognized
                 && Enum.IsDefined(typeof(LanguageCode), language);
         }
     }

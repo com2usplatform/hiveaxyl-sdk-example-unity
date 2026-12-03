@@ -44,9 +44,6 @@ namespace Hive.Axyl.Samples.Recipes
         /// </summary>
         Unrecognized = 0,
 
-        /// <summary>The service has been terminated for this app.</summary>
-        ServiceTerminated,
-
         /// <summary>
         /// Guest sessions cannot be signed out through this operation. The session remains active.
         /// </summary>

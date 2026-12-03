@@ -41,10 +41,8 @@ static AxylLocalResponseCallback s_didReceiveCallback = NULL;
 
 // The badge count clamped to Int32 range. Mirrors LocalNotificationContentMapper:
 // an out-of-range badge pins to Int32.max rather than wrapping to a negative count.
+// Callers write no badge at all when it is nil.
 static int AxylLocalClampBadge(NSNumber *badge) {
-    if (badge == nil) {
-        return 0;
-    }
     NSInteger raw = badge.integerValue;
     if (raw > INT32_MAX) {
         return INT32_MAX;
@@ -92,16 +90,19 @@ static NSString *AxylLocalUserInfoJson(NSDictionary *userInfo) {
 // fields are the NotificationContent subset, which — unlike the APNs ApnsNotification
 // — carries no launchImageName or targetContentIdentifier, and adds `attachments`
 // (empty here: a delivered notification's attachments are OS-owned local files not
-// relayed). `sound` is empty — UNNotificationContent exposes no public sound-name
-// accessor.
+// relayed). `badge` and `sound` are nullable in the DTO, where null means "not set"
+// and a value is passed back to the OS if the payload is scheduled again: the badge
+// is written only when the notification sets one, and `sound` never, since
+// UNNotificationContent exposes no public sound-name accessor.
 static NSString *AxylLocalPayloadJson(UNNotificationRequest *request) {
     UNNotificationContent *content = request.content;
     NSMutableDictionary *contentDict = [NSMutableDictionary dictionary];
     contentDict[@"title"] = content.title ?: @"";
     contentDict[@"subtitle"] = content.subtitle ?: @"";
     contentDict[@"body"] = content.body ?: @"";
-    contentDict[@"badge"] = @(AxylLocalClampBadge(content.badge));
-    contentDict[@"sound"] = @"";
+    if (content.badge != nil) {
+        contentDict[@"badge"] = @(AxylLocalClampBadge(content.badge));
+    }
     contentDict[@"categoryIdentifier"] = content.categoryIdentifier ?: @"";
     contentDict[@"threadIdentifier"] = content.threadIdentifier ?: @"";
     contentDict[@"interruptionLevel"] = @(AxylLocalInterruptionLevel(content.interruptionLevel));
